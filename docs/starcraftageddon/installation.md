@@ -1,0 +1,32 @@
+# Installation and removal
+
+Use the verified **nuxel-openbw-noarch** artifact from the desired commit's
+successful GitHub Actions run. Unzip it in an empty directory on the target.
+Check the run, commit and checksum against the trusted source before using
+administrator privileges. These development RPMs are unsigned.
+
+```sh
+sha256sum -c SHA256SUMS
+rpm -qpi ./*.noarch.rpm
+rpm -qpR ./*.noarch.rpm
+rpm -qpl ./*.noarch.rpm
+sudo dnf install --assumeno ./*.noarch.rpm
+# Inspect the proposed transaction. The preview intentionally aborts.
+sudo dnf install ./*.noarch.rpm
+rpm -V nuxel-openbw
+nuxel-openbw --diagnostics
+nuxel-openbw --maximized
+```
+
+Run the last two commands from your regular Wayland login. Choose OpenBW Web
+in a desktop menu that indexes XDG desktop entries or use the CLI. Nuxel
+Home discovery may depend on the OS registry. Never edit it for this test.
+Use `--windowed` (default), `--maximized` or `--fullscreen` at first launch.
+F11 toggles fullscreen. Escape returns control to WebKit and exits host
+fullscreen. Close the window to quit.
+
+For an upgrade, quit first, retain the previous RPM and back up your own
+profile. Verify the replacement in a fresh directory, then run
+`sudo dnf upgrade ./*.noarch.rpm`. To remove, review
+`sudo dnf remove nuxel-openbw` before accepting. Your profile remains.
+See the repository rollback guide for recovery.

@@ -1,0 +1,69 @@
+name: Launcher verification
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, cs/starcraftageddon-r1]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    container: fedora:44
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools
+        run: dnf -y install git-core make tar gzip rpm-build desktop-file-utils python3 nodejs diffutils
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate source and run offline tests
+        run: |
+          test "$(uname -m)" = aarch64
+          bash -n packaging/rpm/build.sh
+          bash -n packaging/rpm/validate.sh
+          make check
+      - name: Build and verify package transactions
+        run: |
+          make rpm
+          bash packaging/rpm/validate.sh
+          cp docs/starcraftageddon/installation.md dist/
+      - name: Check release inputs
+        if: github.ref_type == 'tag'
+        run: |
+          test "$GITHUB_REPOSITORY" = illdynamics/nuxel-openbw
+          test "$GITHUB_REF_NAME" = "v$(src/nuxel-openbw --version)"
+          [[ "$GITHUB_REF_NAME" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]
+          awk -v tag="$GITHUB_REF_NAME" '/^## / {if (p) exit; p=($2==tag); next} p' CHANGELOG.md > dist/notes.md
+          grep -q '[[:alnum:]]' dist/notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuxel-openbw-noarch
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'illdynamics/nuxel-openbw'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuxel-openbw-noarch
+      - name: Publish one verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --notes-file notes.md ./*.noarch.rpm SHA256SUMS installation.md
