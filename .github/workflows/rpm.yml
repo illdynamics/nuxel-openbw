@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, cs/starcraftageddon-r1]
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 

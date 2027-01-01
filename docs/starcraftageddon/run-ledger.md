@@ -1,0 +1,14 @@
+# Run ledger
+
+## 2027-01-01 · R1
+
+- Corrected the empty application's repository spelling. Initialized main
+  at d583979 and branched to cs/starcraftageddon-r1. Nuxel remained read-only.
+- 43d562e added the GTK host and icon. bf0aff0 added diagnostics.
+- The first ARM build passed all unit tests and produced an RPM. Its
+  ownership check rejected documentation directories. dbb8e51 replaced
+  that check with an exact manifest and passed the package transaction.
+- 3314101 passed the separate Wayland smoke test. See the [qualification
+  record](offline-qualification.md) for reproduction and limits.
+- Follow the PR checks for the current package and checksum. R2 owns all
+  physical observations. No device changes or stable publication in R1.
