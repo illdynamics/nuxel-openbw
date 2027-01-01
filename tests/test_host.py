@@ -218,6 +218,18 @@ class Host(unittest.TestCase):
         with patch("os.memfd_create", side_effect=OSError):
             self.assertEqual(host["probe_memfd"](), "UNKNOWN")
 
+    def test_vendor_proc(self):
+        with subprocess.Popen(["sleep", "10"]) as child:
+            try:
+                self.assertIn(child.pid, host["parent_index"]()[os.getpid()])
+                with patch.object(Path, "exists", return_value=False), patch(
+                        "os.readlink", return_value="anon_inode:dmabuf_udmabuf"):
+                    data = host["snapshot"](os.getpid())
+                self.assertGreaterEqual(data["processes"], 2)
+                self.assertEqual(data["dmabuf_fd"], "OBSERVED")
+            finally:
+                child.terminate()
+
     def test_sample(self):
         data = host["snapshot"](os.getpid())
         self.assertGreaterEqual(data["processes"], 1)

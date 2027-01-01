@@ -1,6 +1,6 @@
 Name:           nuxel-openbw
 Version:        %{app_version}
-Release:        1
+Release:        2
 Summary:        Isolated unofficial OpenBW Web launcher for Nuxel
 License:        MIT
 URL:            https://github.com/illdynamics/nuxel-openbw
@@ -43,5 +43,8 @@ test "$(%{buildroot}%{_bindir}/%{name} --version)" = "%{version}"
 %{_datadir}/icons/hicolor/256x256/apps/dev.nuxel.OpenBWWeb.png
 
 %changelog
+* Fri Jan 01 2027 Nuxel contributors - 0.1.0-2
+- Account for WebKit descendants and vendor DMA-BUF descriptors on beyond2lte
+
 * Fri Jan 01 2027 Nuxel contributors - 0.1.0-1
 - Initial development launcher for hardware qualification
