@@ -26,7 +26,7 @@ browser and use the phone's existing WebKitGTK and graphics stack.
 ## Getting started
 
 The targets are the Galaxy S10+ (beyond2lte) and S10 (beyond1ltexx) running
-native ARM64 Linux. Both need physical qualification. The noarch RPM requires
+native ARM64 Linux. The S10+ has reached the hosted setup screen. Desktop gameplay is still pending. The noarch RPM requires
 DNF, Python 3, PyGObject, GTK3, WebKitGTK 4.1, a working Wayland session and
 internet access. DNF resolves package dependencies.
 
@@ -42,7 +42,7 @@ nuxel-openbw --diagnostics
 nuxel-openbw
 ```
 
-Choose **OpenBW Web** in a desktop menu or use the command line as your
+Choose **OpenBW** in a desktop menu or use the command line as your
 regular user. The launcher supports windowed, maximized and fullscreen
 startup, connection retry and single-instance activation. Quit before
 switching startup modes.
@@ -114,7 +114,7 @@ Removal preserves your profile. [Rollback guide](docs/starcraftageddon/rollback.
 
 ### Troubleshooting
 
-- Missing menu entry? Start from a terminal inside Wayland. Home may use its own registry.
+- Missing drawer entry? Return to Home and allow 30 seconds for the registry refresh. Report a missing icon or failed tap as a release blocker.
 - Failed startup? Check `rpm -V nuxel-openbw` and the WebKit version in diagnostics.
 - Connection error? Check network and clock, then select Retry. Keep TLS and sandbox protections enabled.
 
@@ -124,7 +124,7 @@ Removal preserves your profile. [Rollback guide](docs/starcraftageddon/rollback.
 |---|---|
 | R1 engineering | Launcher, private profile, desktop entry, original icon and RPM implemented |
 | Offline checks | ARM64 Fedora transactions, Wasm, Weston window and local browser fixtures. [Evidence](docs/starcraftageddon/offline-qualification.md) |
-| R2 handset | Hosted gameplay, persistent storage, external display, input, audio, graphics and sustained performance pending |
+| R2 handset | [S10+ measurements](docs/starcraftageddon/performance.md) cover setup only. Docked gameplay, settings, input and sound remain open. |
 | R3 release | After device acceptance, review and tag the qualified version |
 
 ## Credits and license

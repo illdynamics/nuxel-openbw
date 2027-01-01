@@ -6,6 +6,11 @@ dev.nuxel.OpenBWWeb folders in your XDG data, cache and config roots to
 user-only storage. Defaults are ~/.local/share, ~/.cache and ~/.config.
 Keep the previous RPM and checksum together.
 
+For a rollback across the Home registration boundary (revision 4 to
+revision 3 or earlier), remove the current package first so final erase
+unregisters its drawer entry, then install the verified older RPM.
+For a downgrade between registry-aware versions, follow the steps below.
+
 Validate the prior package with `sha256sum -c SHA256SUMS` in its own
 directory. Preview with `sudo dnf downgrade --assumeno ./*.noarch.rpm`,
 review dependencies and run `sudo dnf downgrade ./*.noarch.rpm`.

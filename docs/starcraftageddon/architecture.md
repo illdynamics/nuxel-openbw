@@ -19,9 +19,20 @@ Paths below are relative to that revision.
   Neither is installed or silently selected. R2 must test actual Wasm, focus,
   pointer lock, Web Audio, storage, worker and service compatibility.
 - The Book Player RPM demonstrates noarch Python packaging. The launcher
-  follows XDG desktop and hicolor conventions. It adds no entry to the OS
-  app registry, bridge allowlists or rootfs. Direct CLI launch is available
-  if Home does not enumerate desktop entries.
+  follows XDG desktop and hicolor conventions. Nuxel Home merges its
+  static catalogue with the bridge registry on focus and every 30 seconds.
+  XDG installation alone left the launcher absent. The RPM now owns a
+  copy of the original PNG under /usr/share/nuxel/assets/app-icons and
+  manages its own native entry in /etc/nuxel/app-registry/app_registry.json.
+  Install and upgrade deduplicate the package ID. Final erase removes it.
+  The helper checks schema and ownership of the entry, locks the directory,
+  preserves file owner and mode, and replaces the file atomically.
+- The installed bridge runs unlisted native app IDs as root. The fixed
+  Home entry point drops groups, GID and UID to the nuxel account and
+  builds a fresh environment for that user's Wayland and D-Bus session.
+  It accepts no arguments. Only then does it exec the isolated launcher.
+  The XDG desktop entry continues to launch the same host directly.
+  The OS bridge, allowlists and browser configuration remain untouched.
 
 ## Lifecycle and isolation
 
