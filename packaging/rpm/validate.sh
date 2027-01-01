@@ -25,9 +25,9 @@ root:root -rw-r--r-- /usr/share/doc/nuxel-openbw/installation.md
 root:root -rw-r--r-- /usr/share/icons/hicolor/256x256/apps/dev.nuxel.OpenBWWeb.png
 root:root drwxr-xr-x /usr/share/licenses/nuxel-openbw
 root:root -rw-r--r-- /usr/share/licenses/nuxel-openbw/LICENSE
-root:root -rw-r--r-- /usr/share/nuxel/assets/app-icons/dev.nuxel.OpenBWWeb.png
 root:root drwxr-xr-x /usr/share/nuxel-openbw
 root:root -rw-r--r-- /usr/share/nuxel-openbw/VERSION
+root:root -rw-r--r-- /usr/share/nuxel/assets/app-icons/dev.nuxel.OpenBWWeb.png
 MANIFEST
 export HOME=$(mktemp -d)
 trap 'rm -rf "$HOME"' EXIT

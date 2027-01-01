@@ -18,9 +18,14 @@ nuxel-openbw --diagnostics
 nuxel-openbw --maximized
 ```
 
-Run the last two commands from your regular Wayland login. Choose OpenBW Web
-in a desktop menu that indexes XDG desktop entries or use the CLI. Nuxel
-Home discovery may depend on the OS registry. Never edit it for this test.
+Run the last two commands from your regular Wayland login. Choose **OpenBW** in the application drawer. On Nuxel the RPM registers
+the native launcher in the existing Home registry. Home refreshes on focus
+or during its periodic poll. The icon is the original XDG artwork. The
+launcher opens the dedicated WebKit profile as the graphical user. On
+systems without the Nuxel registry, use the XDG desktop entry. Final
+removal unregisters the launcher and preserves user data. When rolling
+back to a pre-registration RPM, remove the newer RPM before installing
+the older package to avoid leaving a stale drawer entry.
 Use `--windowed` (default), `--maximized` or `--fullscreen` at first launch.
 F11 toggles fullscreen. Escape returns control to WebKit and exits host
 fullscreen. Close the window to quit.
