@@ -1,0 +1,324 @@
+#!/usr/bin/python3 -I
+"""Unofficial OpenBW Web host. Keep GTK imports lazy for headless diagnostics."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import platform
+import shlex
+import signal
+import stat
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+
+APP_ID = "dev.nuxel.OpenBWWeb"
+ORIGIN = "https://openbw.heiner.ai/"
+VERSION = "0.1.0"
+PROFILE = Path("/usr/lib/nuxel/nuxel-graphics-profile")
+GRAPHICS_KEYS = {
+    "GDK_GL", "MESA_KBASE_NODE", "MESA_LOADER_DRIVER_OVERRIDE",
+    "LIBGL_DRIVERS_PATH", "__EGL_VENDOR_LIBRARY_FILENAMES", "NUXEL_KBASE_WSI",
+    "WEBKIT_DMABUF_RENDERER_DISABLE_GBM", "WEBKIT_WEBGL_DISABLE_GBM",
+    "LIBGL_ALWAYS_SOFTWARE", "WEBKIT_DISABLE_COMPOSITING_MODE",
+    "NUXEL_GRAPHICS_PROFILE_ACTIVE", "NUXEL_GRAPHICS_PROFILE_REQUESTED",
+}
+
+
+def paths():
+    def base(kind, default):
+        path = Path(os.environ.get("XDG_" + kind + "_HOME", ""))
+        return (path if path.is_absolute() else Path.home() / default) / APP_ID
+
+    return {k.lower(): base(k, d) for k, d in
+            [("DATA", ".local/share"), ("CACHE", ".cache"), ("CONFIG", ".config")]}
+
+
+def private_dir(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        if os.fstat(fd).st_uid != os.getuid():
+            raise PermissionError("Profile owner mismatch")
+        os.fchmod(fd, 0o700)
+    finally:
+        os.close(fd)
+
+
+def acquire(dirs):
+    for path in dirs.values():
+        private_dir(path)
+    # Lock the directory itself. A crash releases it without stale PID files.
+    fd = os.open(dirs["data"], os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
+
+
+def navigation(uri, gesture=False):
+    if not uri or "\\" in uri or any(ord(c) <= 32 or ord(c) == 127 for c in uri):
+        return "deny"
+    try:
+        url = urlsplit(uri)
+        if url.scheme != "https" or not url.hostname or url.username is not None:
+            return "deny"
+        if url.netloc.lower() in ("openbw.heiner.ai", "openbw.heiner.ai:443"):
+            return "allow"
+        if gesture and url.port in (None, 443) and url.hostname != "openbw.heiner.ai":
+            return "confirm"
+    except ValueError:
+        pass
+    return "deny"
+
+
+def wayland():
+    name = os.environ.get("WAYLAND_DISPLAY") or "wayland-0"
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not (os.path.isabs(name) or os.path.isabs(runtime)):
+        return False
+    try:
+        return (Path(runtime) / name).is_socket()
+    except OSError:
+        return False
+
+
+def graphics():
+    """Only import known keys from the installed helper. Never execute its output."""
+    env = {k: os.environ[k] for k in GRAPHICS_KEYS if k in os.environ}
+    if PROFILE.is_file() and "NUXEL_GRAPHICS_PROFILE_ACTIVE" not in env:
+        try:
+            lines = subprocess.check_output(
+                [str(PROFILE), "env", "webkit"], text=True, timeout=6,
+                stderr=subprocess.DEVNULL).splitlines()
+            for line in lines:
+                words = shlex.split(line)
+                if len(words) == 2 and words[0] == "export":
+                    key, sep, value = words[1].partition("=")
+                    if sep and key in GRAPHICS_KEYS:
+                        env.setdefault(key, value)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise RuntimeError("Nuxel graphics profile unavailable") from exc
+    active = env.get("NUXEL_GRAPHICS_PROFILE_ACTIVE")
+    paint = os.environ.get("NUXEL_GTK3_GL_PAINT")
+    qualified = active in ("fully-accelerated", "gpu-rendered-dmabuf-presented")
+    candidate = active == "gpu-rendered-shm-presented" and paint == "1"
+    if (qualified or candidate) and paint != "0" and not software(env):
+        env["GDK_GL"] = "gles,always"
+    env["GDK_BACKEND"] = "wayland"
+    return env
+
+
+def software(env):
+    return any(env.get(k) == "1" for k in
+               ("LIBGL_ALWAYS_SOFTWARE", "WEBKIT_DISABLE_COMPOSITING_MODE"))
+
+
+def toolkit():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2
+    return Gdk, Gio, GLib, Gtk, WebKit2
+
+
+def context_for(wk, dirs):
+    manager = wk.WebsiteDataManager(base_data_directory=str(dirs["data"]),
+                                    base_cache_directory=str(dirs["cache"]))
+    manager.set_persistent_credential_storage_enabled(False)
+    manager.set_tls_errors_policy(wk.TLSErrorsPolicy.FAIL)
+    ctx = wk.WebContext.new_with_website_data_manager(manager)
+    ctx.set_sandbox_enabled(True)
+    if not ctx.get_sandbox_enabled():
+        raise RuntimeError("WebKit sandbox unavailable")
+    manager.get_cookie_manager().set_persistent_storage(
+        str(dirs["data"] / "cookies.sqlite"), wk.CookiePersistentStorage.SQLITE)
+    return ctx
+
+
+def run_window(ui, app, dirs, mode):
+    Gdk, Gio, GLib, Gtk, wk = ui
+    win = Gtk.ApplicationWindow(application=app, title="OpenBW Web")
+    win.set_icon_name(APP_ID)
+    win.set_default_size(960, 540)
+    ctx = context_for(wk, dirs)
+    view = wk.WebView.new_with_context(ctx)
+    settings = view.get_settings()
+    settings.set_enable_fullscreen(True)
+    settings.set_allow_file_access_from_file_urls(False)
+    settings.set_allow_universal_access_from_file_urls(False)
+    settings.set_javascript_can_open_windows_automatically(False)
+    ctx.connect("download-started", lambda _, download: download.cancel())
+    stack = Gtk.Stack()
+    stack.add_named(view, "web")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
+                  halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER, margin=18)
+    message = Gtk.Label(wrap=True)
+    retry = Gtk.Button(label="Retry")
+    leave = Gtk.Button(label="Exit")
+    for item in (message, retry, leave):
+        box.add(item)
+    stack.add_named(box, "error")
+    win.add(stack)
+
+    def start(*_):
+        stack.set_visible_child(view)
+        view.grab_focus()
+        view.load_uri(ORIGIN)
+
+    def error(reason):
+        message.set_text(reason)
+        stack.set_visible_child(box)
+        retry.grab_focus()
+        return True
+
+    def failed(_, event, uri, err):
+        if err.matches(wk.network_error_quark(), wk.NetworkError.CANCELLED):
+            return True
+        if err.matches(wk.policy_error_quark(), wk.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE):
+            return True
+        return error("OpenBW Web could not load. Check the connection, site and system clock.")
+
+    def external(uri):
+        dialog = Gtk.MessageDialog(transient_for=win, modal=True,
+                                   buttons=Gtk.ButtonsType.YES_NO,
+                                   text="Open this link in your default browser?")
+        dialog.format_secondary_text(urlsplit(uri).hostname)
+        answer = dialog.run()
+        dialog.destroy()
+        if answer == Gtk.ResponseType.YES:
+            try:
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+            except GLib.Error:
+                error("No external browser available.")
+        return False
+
+    def policy(_, decision, kind):
+        if kind == wk.PolicyDecisionType.RESPONSE:
+            if decision.is_main_frame_main_resource() and navigation(
+                    decision.get_response().get_uri()) != "allow":
+                decision.ignore()
+                return error("The site redirected to another origin. Navigation blocked.")
+            return False
+        action = decision.get_navigation_action()
+        uri = action.get_request().get_uri()
+        choice = navigation(uri, action.is_user_gesture() and not action.is_redirect())
+        if choice == "allow" and kind == wk.PolicyDecisionType.NAVIGATION_ACTION:
+            decision.use()
+        else:
+            decision.ignore()
+            if choice == "confirm":
+                GLib.idle_add(external, uri)
+            elif choice == "allow" and action.is_user_gesture():
+                view.load_uri(uri)
+        return True
+
+    def permission(_, request):
+        if (isinstance(request, wk.PointerLockPermissionRequest)
+                and win.is_active() and view.has_focus()
+                and navigation(view.get_uri()) == "allow"):
+            request.allow()
+        else:
+            request.deny()
+        return True
+
+    def fullscreen():
+        return bool(win.get_window().get_state() & Gdk.WindowState.FULLSCREEN)
+
+    def key(_, event):
+        if event.keyval == Gdk.KEY_F11:
+            (win.unfullscreen if fullscreen() else win.fullscreen)()
+            return True
+        if event.keyval == Gdk.KEY_Escape and fullscreen():
+            win.unfullscreen()
+        return False  # WebKit also receives Escape to release pointer lock.
+
+    view.connect("decide-policy", policy)
+    view.connect("permission-request", permission)
+    view.connect("context-menu", lambda *_: True)
+    view.connect("load-failed", failed)
+    view.connect("web-process-terminated", lambda *_: error("The web process stopped."))
+    view.connect("close", lambda *_: win.close())
+    win.connect("key-press-event", key)
+    win.connect("destroy", lambda *_: view.stop_loading())
+    retry.connect("clicked", start)
+    leave.connect("clicked", lambda *_: win.close())
+    if mode == "maximized":
+        win.maximize()
+    if mode == "fullscreen":
+        win.fullscreen()
+    win.show_all()
+    start()
+
+
+def launch(mode):
+    if os.geteuid() == 0:
+        raise RuntimeError("Launch as the graphical session user")
+    if not wayland():
+        raise RuntimeError("No Wayland socket. Start from the graphical session")
+    os.umask(0o077)
+    os.environ.pop("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", None)
+    os.environ.update(graphics())
+    dirs = paths()
+    # Do not redirect desktop configuration (portals, fonts or audio).
+    ui = toolkit()
+    Gdk, Gio, GLib, Gtk, _ = ui
+    GLib.set_prgname(APP_ID)
+    GLib.set_application_name("OpenBW Web")
+    if not Gtk.init_check()[0]:
+        raise RuntimeError("Unable to connect to Wayland")
+    app = Gtk.Application(application_id=APP_ID)
+    state = {"lock": None, "failed": False}
+
+    def activate(application):
+        window = application.get_active_window()
+        if window:
+            window.present()
+            return
+        try:
+            state["lock"] = acquire(dirs)
+            run_window(ui, application, dirs, mode)
+        except Exception as exc:
+            print("OpenBW Web startup failed:", type(exc).__name__, file=sys.stderr)
+            state["failed"] = True
+            application.quit()
+
+    app.connect("activate", activate)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, app.quit)
+    try:
+        result = app.run([APP_ID])
+        return 1 if state["failed"] else result
+    finally:
+        if state["lock"] is not None:
+            os.close(state["lock"])
+
+
+def main(args):
+    parser = argparse.ArgumentParser(prog="nuxel-openbw", allow_abbrev=False)
+    parser.add_argument("--version", action="version", version=VERSION)
+    modes = parser.add_mutually_exclusive_group()
+    for option in ("windowed", "maximized", "fullscreen", "diagnostics"):
+        modes.add_argument("--" + option, dest="mode", action="store_const", const=option)
+    mode = parser.parse_args(args).mode or "windowed"
+    try:
+        if mode == "diagnostics":
+            print(json.dumps(diagnostics(), sort_keys=True, indent=2))
+            return 0
+        return launch(mode)
+    except (ImportError, ValueError):
+        print("GTK3 or WebKitGTK 4.1 bindings unavailable", file=sys.stderr)
+    except RuntimeError as err:
+        print(err, file=sys.stderr)
+    except OSError:
+        print("Cannot open the application profile or runtime", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
