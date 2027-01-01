@@ -47,6 +47,18 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home), \
     assert stack.get_visible_child_name() == "web"
     win.destroy()
     assert not app.get_windows()
+    # Initial fullscreen must wait for mapping and never reassert after Escape.
+    calls = []
+    with patch.object(Gtk.ApplicationWindow, "fullscreen",
+                      lambda window: calls.append(window.get_mapped())):
+        host["run_window"](ui, app, dirs, "fullscreen")
+        win = app.get_windows()[0]
+        assert not calls
+        clock = win.get_frame_clock()
+        clock.emit("after-paint")
+        clock.emit("after-paint")
+        assert calls == [True], calls
+        win.destroy()
     os.close(fd)
     print("Wayland window, sandbox, data manager, network error, retry, shutdown passed")
 

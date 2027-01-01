@@ -266,9 +266,18 @@ def run_window(ui, app, dirs, mode):
     leave.connect("clicked", lambda *_: win.close())
     if mode == "maximized":
         win.maximize()
-    if mode == "fullscreen":
-        win.fullscreen()
     win.show_all()
+    if mode == "fullscreen":
+        # Phoc can acknowledge a pre-map request without updating GTK state.
+        # Wait for the first surface commit and request fullscreen only once.
+        clock = win.get_frame_clock()
+
+        def first_frame(frame_clock):
+            frame_clock.disconnect(handler)
+            if win.get_mapped():
+                win.fullscreen()
+
+        handler = clock.connect("after-paint", first_frame)
     start()
 
 
