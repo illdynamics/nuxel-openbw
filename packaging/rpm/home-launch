@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Enter the existing Nuxel user session before loading any graphical code."""
+import os
+import pwd
+from pathlib import Path
+import sys
+
+if len(sys.argv) != 1:
+    raise SystemExit(2)
+user = pwd.getpwnam("nuxel")
+if not user.pw_uid or os.getuid() not in (0, user.pw_uid):
+    raise SystemExit("Nuxel session user required")
+if os.geteuid() == 0:
+    os.initgroups(user.pw_name, user.pw_gid)
+    os.setgid(user.pw_gid)
+    os.setuid(user.pw_uid)
+runtime = Path("/run/user") / str(user.pw_uid)
+if runtime.stat().st_uid != user.pw_uid or not (runtime / "bus").is_socket():
+    raise SystemExit("No Nuxel session")
+os.chdir(user.pw_dir)
+os.umask(0o077)
+os.execve("/usr/bin/nuxel-openbw", ["nuxel-openbw"], dict(
+    HOME=user.pw_dir, USER=user.pw_name, LOGNAME=user.pw_name,
+    LANG="C.UTF-8", PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=str(runtime),
+    WAYLAND_DISPLAY="wayland-0", XDG_SESSION_TYPE="wayland",
+    XDG_CURRENT_DESKTOP="Nuxel", DBUS_SESSION_BUS_ADDRESS="unix:path=" + str(runtime / "bus")))

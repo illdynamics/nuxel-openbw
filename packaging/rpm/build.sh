@@ -12,7 +12,7 @@ mkdir -p dist
 test ! -L dist
 find dist -maxdepth 1 -type f -name "nuxel-openbw-*.rpm" -delete
 tar -czf "$top/SOURCES/$name.tar.gz" --transform="s,^,$name/," \
-  Makefile VERSION LICENSE THIRD_PARTY_NOTICES.md src/nuxel-openbw \
+  packaging/rpm/home.py packaging/rpm/home-launch Makefile VERSION LICENSE THIRD_PARTY_NOTICES.md src/nuxel-openbw \
   --transform="s,docs/starcraftageddon/,," docs/starcraftageddon/installation.md \
   data/dev.nuxel.OpenBWWeb.{desktop,png}
 rpmbuild --define "app_version $version" --define "_topdir $top" -bb "$spec"

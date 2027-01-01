@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=OpenBW Web
+Name=OpenBW
 GenericName=Strategy Game Web Launcher
 Comment=Unofficial launcher for the hosted OpenBW Web application
 Exec=nuxel-openbw
