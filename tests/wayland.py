@@ -80,6 +80,7 @@ with tempfile.TemporaryDirectory() as tmp:
       document.title = JSON.stringify(report);
     </script>""", None)
     loop.run()
+    assert titles, "WebKit local document did not report within 25 seconds"
     report = json.loads(titles[-1])
     print("WebKit fixture", report)
     assert all(report[k] for k in ("execution", "growth", "keydown", "mousedown"))
