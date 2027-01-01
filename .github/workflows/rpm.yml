@@ -50,8 +50,29 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  wayland:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test GTK and WebKit in a private headless Wayland session
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends weston python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+          export XDG_RUNTIME_DIR="$(mktemp -d)" WAYLAND_DISPLAY=wayland-test GDK_BACKEND=wayland
+          weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 &
+          compositor=$!
+          trap 'kill "$compositor" || true' EXIT
+          for i in {1..50}; do
+            test ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || break
+            sleep .1
+          done
+          dbus-run-session -- /usr/bin/python3 tests/wayland.py
+
   publish:
-    needs: verify
+    needs: [verify, wayland]
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'illdynamics/nuxel-openbw'
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>OpenBW Web • local input lab</title>
+<style>
+body{background:#07162e;color:#bcecff;font:18px system-ui;margin:4vw}
+button{padding:.75em;margin:.3em}
+#pad{border:3px solid #50e8fa;padding:2em;user-select:none;outline-offset:5px}
+pre{white-space:pre-wrap}
+</style>
+<h1>Local input lab</h1>
+<p>Click the pad. Try drag, right click, double click, wheel, arrows and Ctrl+1.
+Press Escape to release the pointer or leave fullscreen.</p>
+<button id="full">Fullscreen</button><button id="lock">Lock pointer</button>
+<button id="audio">Test audio context</button>
+<div id="pad" tabindex="0">Focus and drag here</div>
+<pre id="report"></pre>
+<script src="wasm.js"></script>
+<script>
+const pad = document.querySelector("#pad");
+const events = {};
+const results = {
+  wasm: checkWasm(), fullscreen: document.fullscreenEnabled,
+  pointerLock: !!pad.requestPointerLock, audio: !!window.AudioContext,
+  websocket: !!window.WebSocket, rtc: !!window.RTCPeerConnection,
+  idb: !!window.indexedDB, workers: !!window.Worker, isolated: window.crossOriginIsolated,
+  shared: typeof SharedArrayBuffer !== "undefined", serviceWorker: "serviceWorker" in navigator,
+  webgl: !!document.createElement("canvas").getContext("webgl"),
+  webgl2: !!document.createElement("canvas").getContext("webgl2"), webgpu: !!navigator.gpu,
+  events
+};
+function show() {
+  results.viewport = [innerWidth,innerHeight,devicePixelRatio];
+  results.captured = document.pointerLockElement === pad;
+  results.full = !!document.fullscreenElement;
+  document.querySelector("#report").textContent = JSON.stringify(results,null,2);
+}
+for (const name of ["keydown","keyup","mousedown","mouseup","dblclick","wheel",
+                    "focus","blur","contextmenu","mousemove"]) {
+  pad.addEventListener(name, e => {
+    if (name === "mousemove" && !e.buttons) return;
+    if (name === "contextmenu") e.preventDefault();
+    events[name] = (events[name] || 0) + 1;
+    show();
+  });
+}
+document.querySelector("#full").onclick = () => document.documentElement.requestFullscreen();
+document.querySelector("#lock").onclick = () => {pad.focus(); pad.requestPointerLock();};
+document.querySelector("#audio").onclick = async () => {
+  const ctx = new AudioContext();
+  await ctx.resume();
+  results.audioState = ctx.state;
+  await ctx.close();
+  show();
+};
+window.addEventListener("resize",show);
+document.addEventListener("pointerlockchange",show);
+document.addEventListener("fullscreenchange",show);
+show();
+</script></html>
