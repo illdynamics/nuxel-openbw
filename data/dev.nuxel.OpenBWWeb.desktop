@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=OpenBW
+GenericName=Strategy Game Web Launcher
+Comment=Unofficial launcher for the hosted OpenBW Web application
+Exec=nuxel-openbw
+TryExec=nuxel-openbw
+Icon=dev.nuxel.OpenBWWeb
+Terminal=false
+StartupNotify=true
+StartupWMClass=dev.nuxel.OpenBWWeb
+Categories=Game;StrategyGame;GTK;
+Keywords=OpenBW;Strategy;RTS;Web;Nuxel;
+Actions=Maximized;Fullscreen;
+
+[Desktop Action Maximized]
+Name=Launch Maximized
+Exec=nuxel-openbw --maximized
+
+[Desktop Action Fullscreen]
+Name=Launch Fullscreen
+Exec=nuxel-openbw --fullscreen

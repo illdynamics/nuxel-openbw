@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" role="img"><title>OpenBW Web pilot</title>
+<g id="pilot">
+  <path fill="#061426" d="M130 5 238 68v124l-108 63-108-63V68Z"/>
+  <path fill="none" stroke="#00eaff" stroke-width="14" d="M36 115V77l94-55 94 55v38m0 30v38l-94 55-94-55v-38"/>
+  <path fill="#13244c" d="M52 136 70 90l26-27h68l26 27 18 46-11 38H63Z"/>
+  <path fill="#f3fbff" d="m55 162 10-54 22-16 43 27 43-27 22 16 10 54-35 37H90Z"/>
+  <path fill="#00d9ff" d="M55 123h150l-24 35h-30l-11-11h-20l-11 11H79Z"/>
+  <path fill="#ffb02e" d="M113 158h34l-17 23Z"/>
+</g>
+</svg>

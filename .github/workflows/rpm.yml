@@ -1,0 +1,108 @@
+name: Launcher verification
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'cs/**', 'dev/**', 'feature/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+# Push and PR jobs build identical head commits. Prefer the PR run.
+concurrency:
+  group: rpm-${{ github.ref_type == 'tag' && github.ref || github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    container: fedora:44
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools
+        run: dnf -y install git-core make tar gzip rpm-build desktop-file-utils python3 nodejs diffutils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Validate source and run offline tests
+        run: |
+          test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(uname -m)" = aarch64
+          bash -n packaging/rpm/build.sh
+          bash -n packaging/rpm/validate.sh
+          make check
+      - name: Build and verify package transactions
+        run: |
+          make rpm
+          bash packaging/rpm/validate.sh
+          python3 packaging/rpm/artifact.py bundle
+          (cd upload-rpm && sha256sum -c SHA256SUMS && cat BUILD-INFO.json)
+      - name: Check release inputs
+        if: github.ref_type == 'tag'
+        run: |
+          test "$GITHUB_REPOSITORY" = illdynamics/nuxel-openbw
+          test "$GITHUB_REF_NAME" = "v$(src/nuxel-openbw --version)"
+          [[ "$GITHUB_REF_NAME" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]]
+          awk -v tag="$GITHUB_REF_NAME" '/^## / {if (p) exit; p=($2==tag); next} p' CHANGELOG.md > upload-rpm/notes.md
+          grep -q '[[:alnum:]]' upload-rpm/notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuxel-openbw-noarch
+          path: upload-rpm/
+          if-no-files-found: error
+          retention-days: 30
+
+  wayland:
+    # The 24.04 hosted image denies the WebKit bubblewrap UID map.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Test GTK and WebKit in a private headless Wayland session
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends bubblewrap xdg-dbus-proxy weston python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+          export XDG_RUNTIME_DIR="$(mktemp -d)" WAYLAND_DISPLAY=wayland-test GDK_BACKEND=wayland
+          weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 &
+          compositor=$!
+          trap 'kill "$compositor" || true' EXIT
+          for i in {1..50}; do
+            test ! -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" || break
+            sleep .1
+          done
+          dbus-run-session -- /usr/bin/python3 tests/wayland.py
+
+      - name: Exercise local keyboard, pointer, fullscreen and Web Audio fixtures
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          node tests/input.mjs
+
+  publish:
+    needs: [verify, wayland]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'illdynamics/nuxel-openbw'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuxel-openbw-noarch
+      - name: Publish one verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --notes-file notes.md ./*.noarch.rpm SHA256SUMS installation.md

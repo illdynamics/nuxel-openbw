@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+/dist/
+/build/
+*.rpm
+node_modules/
+/upload-rpm/
