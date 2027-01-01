@@ -178,9 +178,9 @@ def run_window(ui, app, dirs, mode):
         return True
 
     def failed(_, event, uri, err):
-        if err.matches(wk.network_error_quark(), wk.NetworkError.CANCELLED):
+        if err.matches(wk.NetworkError.quark(), wk.NetworkError.CANCELLED):
             return True
-        if err.matches(wk.policy_error_quark(), wk.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE):
+        if err.matches(wk.PolicyError.quark(), wk.PolicyError.FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE):
             return True
         return error("OpenBW Web could not load. Check the connection, site and system clock.")
 
