@@ -299,6 +299,146 @@ def launch(mode):
             os.close(state["lock"])
 
 
+def locked_pid(directory):
+    """Match our profile's live flock, never enumerate browser command lines."""
+    try:
+        info = directory.lstat()
+        if info.st_uid != os.getuid() or not stat.S_ISDIR(info.st_mode):
+            return None
+        for line in Path("/proc/locks").read_text().splitlines():
+            fields = line.split()
+            if len(fields) < 6 or fields[1:4] != ["FLOCK", "ADVISORY", "WRITE"]:
+                continue
+            major, minor, inode = fields[5].split(":")
+            if (int(major, 16), int(minor, 16), int(inode)) == (
+                    os.major(info.st_dev), os.minor(info.st_dev), info.st_ino):
+                return int(fields[4])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def snapshot(pid):
+    pending, seen = [pid], set()
+    rss = ticks = descriptors = 0
+    memfd = dma = False
+    partial = False
+    while pending and len(seen) < 256:
+        current = pending.pop()
+        if current in seen:
+            continue
+        path = Path("/proc") / str(current)
+        try:
+            if path.stat().st_uid != os.getuid():
+                partial = True
+                continue
+            fields = (path / "stat").read_text().rsplit(")", 1)[1].split()
+            rss += int(fields[21]) * os.sysconf("SC_PAGE_SIZE")
+            ticks += int(fields[11]) + int(fields[12])
+            seen.add(current)
+            for children in path.glob("task/*/children"):
+                pending.extend(map(int, children.read_text().split()))
+            for fd in (path / "fd").iterdir():
+                descriptors += 1
+                try:
+                    name = os.readlink(fd)
+                except OSError:
+                    partial = True
+                    continue
+                memfd |= name.startswith("/memfd:")
+                dma |= name in ("/dmabuf:", "anon_inode:dmabuf", "anon_inode:[dmabuf]")
+        except (OSError, ValueError, IndexError):
+            partial = True
+    return dict(processes=len(seen), rss_bytes_sum=rss, cpu_ticks=ticks,
+                fd_count=descriptors, partial=partial or bool(pending),
+                memfd_fd="OBSERVED" if memfd else "UNKNOWN",
+                dmabuf_fd="OBSERVED" if dma else "UNKNOWN")
+
+
+def live():
+    directory = paths()["data"]
+    pid = locked_pid(directory)
+    if not pid:
+        return None
+    then = time.monotonic()
+    before = snapshot(pid)
+    time.sleep(0.25)
+    after = snapshot(pid)
+    elapsed = time.monotonic() - then
+    if locked_pid(directory) != pid or not after["processes"]:
+        return None
+    delta = after["cpu_ticks"] - before["cpu_ticks"]
+    stable = before["processes"] == after["processes"] and delta >= 0
+    after["cpu_percent_one_core"] = (round(100 * delta / os.sysconf("SC_CLK_TCK") / elapsed, 2)
+                                     if stable else None)
+    return after
+
+
+def probe_memfd():
+    try:
+        fd = os.memfd_create("openbw-probe", os.MFD_CLOEXEC)
+        try:
+            os.ftruncate(fd, 4096)
+        finally:
+            os.close(fd)
+        return "AVAILABLE"
+    except (OSError, AttributeError):
+        return "UNKNOWN"
+
+
+def numbers(pattern):
+    values = []
+    for path in Path("/sys").glob(pattern):
+        try:
+            values.append(int(path.read_text().strip()))
+        except (ValueError, OSError):
+            pass
+    return values or None
+
+
+def diagnostics():
+    # Probe after sampling so the test memfd can never count as a browser FD.
+    sample = live()
+    try:
+        wk = toolkit()[-1]
+        version = ".".join(str(f()) for f in (wk.get_major_version, wk.get_minor_version,
+                                             wk.get_micro_version))
+    except (ImportError, ValueError, RuntimeError):
+        version = "UNAVAILABLE"
+    try:
+        env = graphics()
+        profile = env.get("NUXEL_GRAPHICS_PROFILE_ACTIVE", "UNKNOWN")
+        if profile not in ("software-safe", "fully-accelerated", "gpu-rendered-dmabuf-presented",
+                           "gpu-rendered-shm-presented"):
+            profile = "UNKNOWN"
+    except RuntimeError:
+        env, profile = {}, "UNAVAILABLE"
+    try:
+        shm = os.statvfs("/dev/shm")
+        space = shm.f_bavail * shm.f_frsize
+    except OSError:
+        space = None
+    return {
+        "id": APP_ID, "version": VERSION, "architecture": platform.machine(),
+        "webkitgtk_4_1": version, "wayland_socket": wayland(),
+        "configured": {"backend": "wayland", "profile": profile,
+                       "software_requested": software(env),
+                       "kbase_wsi": env.get("NUXEL_KBASE_WSI") == "1",
+                       "gbm_disabled": env.get("WEBKIT_DMABUF_RENDERER_DISABLE_GBM") == "1"},
+        "capabilities": {
+            "gpu_node": Path("/dev/mali0").exists() or any(Path("/dev/dri").glob("renderD*")),
+            "udmabuf_node": Path("/dev/udmabuf").exists(),
+            "memfd_create": probe_memfd(), "shm_free_bytes": space,
+            "wayland_dmabuf": "UNKNOWN"},
+        "live_process_tree": sample,
+        "thermal_millidegrees": numbers("class/thermal/thermal_zone*/temp"),
+        "battery_power_uw": numbers("class/power_supply/*/power_now"),
+        "verification": {key: "UNKNOWN" for key in (
+            "renderer", "software_fallback", "egl", "accelerated_compositing",
+            "dmabuf_presentation", "end_to_end_zero_copy", "startup_ms", "frame_times_ms")},
+    }
+
+
 def main(args):
     parser = argparse.ArgumentParser(prog="nuxel-openbw", allow_abbrev=False)
     parser.add_argument("--version", action="version", version=VERSION)
