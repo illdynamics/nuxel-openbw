@@ -12,3 +12,11 @@
   record](offline-qualification.md) for reproduction and limits.
 - Follow the PR checks for the current package and checksum. R2 owns all
   physical observations. No device changes or stable publication in R1.
+
+## 2027-01-01 · R1.1
+
+Resumed 4814b618. Centralized versioning, added repository artwork, retained
+the desktop icon and extended the single development and release builder.
+[PR 1](https://github.com/illdynamics/nuxel-openbw/pull/1) records the final
+immutable commit, run, artifact and digest after CI. Each build records its
+own identity in BUILD-INFO.json to avoid a self-referencing source hash.

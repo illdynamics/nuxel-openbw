@@ -42,3 +42,12 @@ Galaxy S10 SM-G973F (beyond1ltexx) separately if available.
 9. Rebuild and recheck any fixes. Record the exact tested checksum, deviations
    and evidence in the ledger. Update the PR, leave it open and untagged.
    Use [rollback](rollback.md) for a blocking failure.
+
+## R1.1 additions
+
+Verify BUILD-INFO.json and VERSION before installation. Compare the installed
+version to VERSION. Check persistent site data across a clean restart and
+verify pointer capture and audible output. For replay export, establish
+whether WebKit can distinguish a user gesture and the source of a blob URL.
+Keep cancellation until approval, a user-selected destination, safe basename,
+no silent overwrite and no automatic execution can all be tested.

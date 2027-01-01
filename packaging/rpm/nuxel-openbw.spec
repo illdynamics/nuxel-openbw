@@ -1,5 +1,5 @@
 Name:           nuxel-openbw
-Version:        0.1.0
+Version:        %{app_version}
 Release:        1
 Summary:        Isolated unofficial OpenBW Web launcher for Nuxel
 License:        MIT
@@ -36,11 +36,12 @@ test "$(%{buildroot}%{_bindir}/%{name} --version)" = "%{version}"
 
 %files
 %license LICENSE
-%doc README.md THIRD_PARTY_NOTICES.md
+%doc installation.md THIRD_PARTY_NOTICES.md
 %{_bindir}/%{name}
+%{_datadir}/%{name}
 %{_datadir}/applications/dev.nuxel.OpenBWWeb.desktop
 %{_datadir}/icons/hicolor/256x256/apps/dev.nuxel.OpenBWWeb.png
 
 %changelog
-* Fri Jan 01 2027 Nuxel contributors <maintainers@nuxel.invalid> - 0.1.0-1
+* Fri Jan 01 2027 Nuxel contributors - 0.1.0-1
 - Initial development launcher for hardware qualification

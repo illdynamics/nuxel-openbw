@@ -4,3 +4,4 @@ __pycache__/
 /build/
 *.rpm
 node_modules/
+/upload-rpm/

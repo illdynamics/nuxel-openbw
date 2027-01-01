@@ -11,3 +11,10 @@ desktop discovery, sandbox support on the vendor kernel, actual GPU and
 buffer paths, audio, input, displays, reconnect and sustained performance.
 The launcher intentionally cancels downloads. Local fixture capability
 does not establish remote app behaviour.
+
+## R1.1
+
+The authoritative version is in VERSION. Use the exact source SHA, run and
+artifact in [PR 1](https://github.com/illdynamics/nuxel-openbw/pull/1) and
+the bundled BUILD-INFO.json. Follow the [retrieval commands](installation.md).
+The original menu icon remains in the RPM. Repository branding is separate.

@@ -30,3 +30,21 @@ profile. Verify the replacement in a fresh directory, then run
 `sudo dnf upgrade ./*.noarch.rpm`. To remove, review
 `sudo dnf remove nuxel-openbw` before accepting. Your profile remains.
 See the repository rollback guide for recovery.
+
+## R1.1 exact build retrieval
+
+Use the successful run ID linked in [PR 1](https://github.com/illdynamics/nuxel-openbw/pull/1).
+From the checked-out feature branch with GitHub CLI authenticated, substitute
+that number for RUN_ID. Transfer the resulting directory intact to Nuxel.
+
+```sh
+out=$(mktemp -d)
+gh run download RUN_ID -R illdynamics/nuxel-openbw -n nuxel-openbw-noarch -D "$out"
+cmp VERSION "$out/VERSION"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["source_commit"] == sys.argv[2]' "$out/BUILD-INFO.json" "$(git rev-parse HEAD)"
+(cd "$out" && sha256sum -c SHA256SUMS)
+echo "$out"
+```
+
+Check the actual build SHA and package digest against the CI log.
+On the phone, use the installation procedure above from that directory.

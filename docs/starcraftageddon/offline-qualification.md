@@ -35,3 +35,13 @@ fullscreen, pointer lock and a running AudioContext on a local HTML page in
 sandboxed Chrome. It resized to 720p, 1080p, 1440p and 1520×720. This
 fixture was not cross-origin isolated and exposed no SharedArrayBuffer.
 The test did not play audio or measure real device inputs.
+
+## R1.1 checks
+
+Run make check for malformed versions, metadata, unexpected RPMs, checksum
+mismatch and download cancellation. Fedora verifies the installed version,
+icon and profile marker through reinstall and removal. Weston also runs a
+separate local WebKit document to probe Wasm and synthetic DOM events.
+These probes do not demonstrate hardware input or remote gameplay. Use the
+[PR results](https://github.com/illdynamics/nuxel-openbw/pull/1) for the run
+and exact package digest.

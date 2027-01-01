@@ -1,4 +1,5 @@
 """Private Weston session only. Exercise the real host without making site requests."""
+import json
 import os
 from pathlib import Path
 import runpy
@@ -48,3 +49,39 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home), \
     assert not app.get_windows()
     os.close(fd)
     print("Wayland window, sandbox, data manager, network error, retry, shutdown passed")
+
+# Separate local document. Never evaluate scripts in the hosted view.
+with tempfile.TemporaryDirectory() as tmp:
+    dirs = {key: Path(tmp) / key for key in ("data", "cache", "config")}
+    fd = host["acquire"](dirs)
+    context = host["context_for"](wk, dirs)
+    probe = wk.WebView.new_with_context(context)
+    loop = GLib.MainLoop()
+    titles = []
+
+    def result(view, _):
+        if view.get_title():
+            titles.append(view.get_title())
+            loop.quit()
+
+    probe.connect("notify::title", result)
+    GLib.timeout_add_seconds(25, loop.quit)
+    js = Path("tests/wasm.js").read_text()
+    probe.load_html("<script>" + js + """
+      const report = checkWasm();
+      const pad = document.createElement('div');
+      for (const [type, event] of [['keydown', KeyboardEvent], ['mousedown', MouseEvent]]) {
+        pad.addEventListener(type, () => report[type] = true);
+        pad.dispatchEvent(new event(type));
+      }
+      report.audio = !!window.AudioContext;
+      report.fullscreen = !!pad.requestFullscreen;
+      report.lock = !!pad.requestPointerLock;
+      document.title = JSON.stringify(report);
+    </script>""", None)
+    loop.run()
+    report = json.loads(titles[-1])
+    print("WebKit fixture", report)
+    assert all(report[k] for k in ("execution", "growth", "keydown", "mousedown"))
+    probe.destroy()
+    os.close(fd)

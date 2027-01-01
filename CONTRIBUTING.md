@@ -23,7 +23,13 @@ network call. CI uses Playwright Core with sandboxed Chrome for the local input 
 Only open tests/fixture.html locally in a disposable browser
 profile. It is intentionally excluded from the RPM.
 
-Update launcher version, spec, changelog, README and acceptance results
+Update VERSION, the README badge, changelog and acceptance results
 together. The release job accepts matching stable vMAJOR.MINOR.PATCH tags
 starting at major 1 after verification. Only tag a reviewed main commit
 after hardware acceptance. Do not tag R1.
+
+VERSION is the only application version input. Use three decimal components
+with no leading zeroes. The build supplies the spec macro app_version.
+Change Release in the spec only for packaging revisions. Installed scripts
+read /usr/share/nuxel-openbw/VERSION. The CI artifact records the checked-out
+commit. Manual dispatch becomes available once the workflow is on main.

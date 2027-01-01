@@ -231,9 +231,11 @@ class Host(unittest.TestCase):
         make("install")
         installed = dest / "usr/bin/nuxel-openbw"
         self.assertTrue(os.access(installed, os.X_OK))
+        self.assertEqual(subprocess.check_output([installed, "--version"], text=True).strip(),
+                         host["VERSION"])
         self.assertEqual(installed.read_bytes(), SCRIPT.read_bytes())
         self.assertEqual({str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file()},
-                         {"usr/bin/nuxel-openbw", f"usr/share/applications/{ID}.desktop",
+                         {"usr/bin/nuxel-openbw", "usr/share/nuxel-openbw/VERSION", f"usr/share/applications/{ID}.desktop",
                           f"usr/share/icons/hicolor/256x256/apps/{ID}.png"})
         os.close(host["acquire"](self.dirs))
         marker = self.dirs["data"] / "keep"

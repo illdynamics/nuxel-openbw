@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="346" viewBox="0 0 1280 346" role="img">
+<title>Nuxel × OpenBW Web</title>
+<defs>
+  <radialGradient id="sky" cx="20%" cy="60%" r="80%"><stop stop-color="#113472"/><stop offset="1" stop-color="#051125"/></radialGradient>
+  <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" stroke="#4177a6" opacity=".17" fill="none"/></pattern>
+</defs>
+<rect width="1280" height="346" rx="26" fill="url(#sky)"/>
+<rect width="1280" height="346" rx="26" fill="url(#grid)"/>
+<g fill="none" stroke="#1474b9" stroke-width="2">
+  <path d="M0 64h77l80 80M0 82h68l80 80M0 279h71l40-40M1280 42h-168l-45 45H903M1280 60h-160l-45 45h-84M1280 287h-108l-42-42h-66M1280 307h-117l-42-42h-120"/>
+  <path stroke="#09e9ff" d="M0 173h147M1280 156h-54l-32 32h-31M1280 263h-99l-22-22"/>
+</g>
+<g fill="#ffac27"><circle cx="903" cy="87" r="5"/><circle cx="1163" cy="188" r="5"/><circle cx="1001" cy="265" r="5"/></g>
+<g transform="translate(53 43)">
+<g id="pilot">
+  <path fill="#061426" d="M130 5 238 68v124l-108 63-108-63V68Z"/>
+  <path fill="none" stroke="#00eaff" stroke-width="14" d="M36 115V77l94-55 94 55v38m0 30v38l-94 55-94-55v-38"/>
+  <path fill="#13244c" d="M52 136 70 90l26-27h68l26 27 18 46-11 38H63Z"/>
+  <path fill="#f3fbff" d="m55 162 10-54 22-16 43 27 43-27 22 16 10 54-35 37H90Z"/>
+  <path fill="#00d9ff" d="M55 123h150l-24 35h-30l-11-11h-20l-11 11H79Z"/>
+  <path fill="#ffb02e" d="M113 158h34l-17 23Z"/>
+</g>
+</g>
+<g font-family="DejaVu Sans, sans-serif">
+  <text x="351" y="95" font-size="18" letter-spacing="5" fill="#44eaff">LINUX GAMING  /  ARM64</text>
+  <text x="345" y="190" font-size="60" font-weight="bold" fill="#f1f8ff">NUXEL <tspan fill="#ffb02e">×</tspan> OPENBW <tspan fill="#26eaff">WEB</tspan></text>
+  <text x="351" y="252" fill="#c1d9fa" font-size="21">Native Linux. Pocket-sized hardware. Desktop-class gaming.</text>
+</g></svg>

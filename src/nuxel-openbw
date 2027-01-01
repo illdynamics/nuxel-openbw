@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shlex
 import signal
 import stat
@@ -16,7 +17,17 @@ from urllib.parse import urlsplit
 
 APP_ID = "dev.nuxel.OpenBWWeb"
 ORIGIN = "https://openbw.heiner.ai/"
-VERSION = "0.1.0"
+
+def version_from(path):
+    raw = path.read_bytes()
+    if not re.fullmatch(rb"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}\n?", raw):
+        raise ValueError("VERSION must contain MAJOR.MINOR.PATCH")
+    return raw.decode("ascii").strip()
+
+
+base = Path(__file__).resolve().parent
+VERSION = version_from(base.parent / ("VERSION" if base.name == "src"
+                                     else "share/nuxel-openbw/VERSION"))
 PROFILE = Path("/usr/lib/nuxel/nuxel-graphics-profile")
 GRAPHICS_KEYS = {
     "GDK_GL", "MESA_KBASE_NODE", "MESA_LOADER_DRIVER_OVERRIDE",
@@ -141,6 +152,11 @@ def context_for(wk, dirs):
     return ctx
 
 
+def cancel_download(context, download):
+    # Revisit only after observing export provenance and user activation in R2.
+    download.cancel()
+
+
 def run_window(ui, app, dirs, mode):
     Gdk, Gio, GLib, Gtk, wk = ui
     win = Gtk.ApplicationWindow(application=app, title="OpenBW Web")
@@ -153,7 +169,7 @@ def run_window(ui, app, dirs, mode):
     settings.set_allow_file_access_from_file_urls(False)
     settings.set_allow_universal_access_from_file_urls(False)
     settings.set_javascript_can_open_windows_automatically(False)
-    ctx.connect("download-started", lambda _, download: download.cancel())
+    ctx.connect("download-started", cancel_download)
     stack = Gtk.Stack()
     stack.add_named(view, "web")
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
